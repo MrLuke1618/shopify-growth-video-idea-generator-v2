@@ -6,9 +6,9 @@ interface LoadingSpinnerProps {
 
 const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ message }) => {
   return (
-    <div className="flex flex-col justify-center items-center mt-10">
-      <div className="w-12 h-12 border-4 border-t-purple-500 border-gray-600 rounded-full animate-spin"></div>
-      <p className="text-purple-400 mt-4 animate-pulse">{message}</p>
+    <div className="flex flex-col justify-center items-center py-10 bg-panel border border-panel-border rounded-xl mt-5">
+      <div className="w-10 h-10 border-4 border-t-amber-signal border-panel-border rounded-full animate-spin" />
+      <p className="text-cyan-signal font-semibold text-sm mt-3 animate-pulse">{message}</p>
     </div>
   );
 };

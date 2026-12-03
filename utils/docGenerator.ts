@@ -18,7 +18,7 @@ const blogPostToHtml = (blog: BlogPost | string): string => {
 
 
 export const generateDocFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[]): void => {
-    const yearString = new Date().getFullYear() > 2025 ? `2025 - ${new Date().getFullYear()}` : '2025';
+    const yearString = new Date().getFullYear() > 2025 ? `2025–${new Date().getFullYear()}` : '2025';
     let htmlContent = `
         <!DOCTYPE html>
         <html>
@@ -27,7 +27,7 @@ export const generateDocFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[])
             <title>${idea.title}</title>
             <style>
                 body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 40px; }
-                h1 { color: #6d28d9; text-align: center; }
+                h1 { color: #d97706; text-align: center; }
                 h2 { text-align: center; font-style: italic; color: #555; font-weight: normal; }
                 h3 { color: #111; border-bottom: 2px solid #ddd; padding-bottom: 5px; margin-top: 30px; }
                 h4 { color: #333; }
@@ -39,7 +39,7 @@ export const generateDocFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[])
                 .thumbnail img { max-width: 500px; height: auto; border: 1px solid #ccc; }
                 .footer { margin-top: 40px; border-top: 1px solid #ccc; padding-top: 10px; font-size: 0.8em; color: #777; text-align: center; }
                 .footer-text { font-weight: bold; color: #000000; }
-                a { color: #6d28d9; text-decoration: none; }
+                a { color: #0891b2; text-decoration: none; }
 
                 @page {
                     size: A4;
@@ -99,7 +99,7 @@ export const generateDocFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[])
         htmlContent += `<p>${recommendedApps.map(app => `<a href="${app.url}" target="_blank">${app.name}</a>`).join(' | ')}</p>`;
     }
     const watermarkText = "This document was generated using the Shopify Growth Video Idea Generator.";
-    const copyrightText = `© ${yearString} Developed by MrLuke1618. All rights reserved.`;
+    const copyrightText = `© ${yearString} Developed by MrLuke1618.`;
     htmlContent += `<p class="footer-text">${watermarkText}<br>${copyrightText}</p>`;
     htmlContent += `</div>`;
 

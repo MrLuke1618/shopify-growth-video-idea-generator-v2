@@ -11,18 +11,18 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div 
-      className="fixed inset-0 bg-black/60 z-50 flex justify-center items-center p-4"
+      className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex justify-center items-center p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="help-modal-title"
     >
       <div 
-        className="bg-gray-800 rounded-lg shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto border border-gray-700"
+        className="bg-panel rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto border border-panel-border"
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="p-6 sticky top-0 bg-gray-800 border-b border-gray-700 z-10 flex justify-between items-center">
-          <h2 id="help-modal-title" className="text-2xl font-bold text-purple-400">Welcome to the Idea Generator!</h2>
+        <header className="p-5 sticky top-0 bg-panel border-b border-panel-border z-10 flex justify-between items-center">
+          <h2 id="help-modal-title" className="text-xl font-extrabold text-amber-signal">Growth Matrix &amp; Hook Vault Guide</h2>
           <button 
             onClick={onClose} 
             className="text-gray-400 hover:text-white transition-colors"
@@ -35,9 +35,9 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           <Section title="🚀 How It Works: Your 4-Step Workflow">
              <ol className="list-decimal list-inside space-y-3 text-gray-300">
                 <li><span className="font-semibold text-gray-100">Select a Mode:</span> Choose a content strategy from the sidebar (e.g., <span className="font-mono text-xs bg-gray-700 px-1 py-0.5 rounded">SEO Tutorial</span>) to focus the AI's creativity.</li>
-                <li><span className="font-semibold text-gray-100">Enter a Topic:</span> Provide a keyword, use the <span className="text-purple-400 font-bold">Generate Topic with AI</span> button, or pick from one of the six <span className="text-purple-400 font-bold">suggestion bubbles</span> for instant inspiration.</li>
-                <li><span className="font-semibold text-gray-100">Define Your Audience:</span> Choose from the preset list, or toggle to <span className="font-mono text-xs bg-gray-700 px-1 py-0.5 rounded">Custom</span> mode to describe them yourself.</li>
-                <li><span className="font-semibold text-gray-100">Generate & Expand:</span> Click <span className="text-purple-400 font-bold">Generate Ideas</span>, then use the <span className="text-purple-400 font-bold">Expand Idea</span> button on any card to create scripts, thumbnails, and more.</li>
+                <li><span className="font-semibold text-gray-100">Enter a Topic:</span> Provide a keyword, use the <span className="text-cyan-signal font-bold">Suggest Topic</span> button, or pick from one of the six <span className="text-amber-signal font-bold">suggestion bubbles</span> for instant inspiration.</li>
+                <li><span className="font-semibold text-gray-100">Define Your Audience:</span> Choose from the preset list, or toggle to <span className="font-mono text-xs bg-obsidian px-1 py-0.5 rounded">Custom</span> mode to describe them yourself.</li>
+                <li><span className="font-semibold text-gray-100">Generate & Expand:</span> Click <span className="text-amber-signal font-bold">Generate 5 Ideas</span>, then use the <span className="text-amber-signal font-bold">Expand &amp; Script</span> button on any card to create scripts, thumbnails, and hand off to Storyboard AI.</li>
             </ol>
           </Section>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Header from './components/Header';
 import InputForm from './components/InputForm';
 import ResultsDisplay from './components/ResultsDisplay';
@@ -9,12 +9,99 @@ import ApiKeyModal from './components/ApiKeyModal';
 import ModeSelector, { modeGroups } from './components/ModeSelector';
 import ExpandIdeaModal from './components/ExpandIdeaModal';
 import EmptyState from './components/EmptyState';
-import { generateVideoIdeas, repurposeVideoIdea, generateThumbnailIdeas, generateScript, generateThumbnailImage, generateAppRecommendations, researchKeywords } from './services/geminiService';
-import type { VideoIdea, GenerationMode, AppInfo, ScriptTemplateId, KeywordResearchResult } from './types';
-import { getSavedIdeas, saveIdea, removeIdea, createSavedIdeasMap, getYoutubeChannelHandle, saveYoutubeChannelHandle } from './utils/localStorage';
-import { audienceOptions } from './data/apps';
 import BackToTopButton from './components/BackToTopButton';
-import { allApps } from './data/apps';
+import {
+  generateVideoIdeas,
+  repurposeVideoIdea,
+  generateThumbnailIdeas,
+  generateScript,
+  generateThumbnailImage,
+  generateAppRecommendations,
+  researchKeywords,
+  subscribeAiFallbackNotice,
+} from './services/geminiService';
+import type {
+  VideoIdea,
+  GenerationMode,
+  AppInfo,
+  ScriptTemplateId,
+  KeywordResearchResult,
+} from './types';
+import {
+  getSavedIdeas,
+  saveIdea,
+  removeIdea,
+  createSavedIdeasMap,
+  getYoutubeChannelHandle,
+  saveYoutubeChannelHandle,
+} from './utils/localStorage';
+import { audienceOptions, allApps } from './data/apps';
+import {
+  EcosystemBar,
+  DevSandboxModal,
+  FooterWatermark,
+  useDevSandboxHotkey,
+  emitEcosystemXp,
+  getEcosystemApp,
+  createHandoffEnvelope,
+  buildHandoffUrl,
+  downloadMissionCartridge,
+  BYOK_STORAGE_KEY,
+  XP_UPDATED_EVENT,
+  type HandoffEnvelope,
+  type DevSandboxPreset,
+} from './bridge';
+
+function snapshotNonByokLocalStorage(): Record<string, string> {
+  const snapshot: Record<string, string> = {};
+  if (typeof window === 'undefined') return snapshot;
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key !== BYOK_STORAGE_KEY) {
+        const val = window.localStorage.getItem(key);
+        if (val !== null) {
+          snapshot[key] = val;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return snapshot;
+}
+
+function restoreNonByokLocalStorage(snapshot: Record<string, string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key !== BYOK_STORAGE_KEY && !Object.prototype.hasOwnProperty.call(snapshot, key)) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((key) => window.localStorage.removeItem(key));
+    Object.entries(snapshot).forEach(([key, val]) => {
+      window.localStorage.setItem(key, val);
+    });
+    window.dispatchEvent(new CustomEvent(XP_UPDATED_EVENT));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+interface SandboxSnapshot {
+  videoIdeas: VideoIdea[];
+  savedIdeas: VideoIdea[];
+  view: 'generated' | 'saved';
+  mode: GenerationMode;
+  audience: string;
+  audienceMode: 'select' | 'custom';
+  topicDraft: string;
+  activeMissionTitle: string | null;
+  storage: Record<string, string>;
+}
 
 const App: React.FC = () => {
   const [videoIdeas, setVideoIdeas] = useState<VideoIdea[]>([]);
@@ -23,16 +110,78 @@ const App: React.FC = () => {
   const [view, setView] = useState<'generated' | 'saved'>('generated');
   const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<GenerationMode>('General');
   const [audience, setAudience] = useState(audienceOptions[0].value);
   const [audienceMode, setAudienceMode] = useState<'select' | 'custom'>('select');
+  const [topicDraft, setTopicDraft] = useState<string>('');
+  const [activeMissionTitle, setActiveMissionTitle] = useState<string | null>(null);
   const [recommendedApps, setRecommendedApps] = useState<AppInfo[]>(allApps);
   const [isRecommendationLoading, setIsRecommendationLoading] = useState(false);
   const [youtubeChannel, setYoutubeChannel] = useState<string | null>(null);
-  
+
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
   const [expandingIdea, setExpandingIdea] = useState<VideoIdea | null>(null);
+
+  // [P] DEV-00 Sandbox state + clean snapshot/restore
+  const [isSandboxOpen, setIsSandboxOpen] = useState(false);
+  const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null);
+
+  const openSandbox = useCallback(() => {
+    if (!sandboxSnapshotRef.current) {
+      sandboxSnapshotRef.current = {
+        videoIdeas: JSON.parse(JSON.stringify(videoIdeas)),
+        savedIdeas: JSON.parse(JSON.stringify(savedIdeas)),
+        view,
+        mode,
+        audience,
+        audienceMode,
+        topicDraft,
+        activeMissionTitle,
+        storage: snapshotNonByokLocalStorage(),
+      };
+    }
+    setIsSandboxOpen(true);
+  }, [videoIdeas, savedIdeas, view, mode, audience, audienceMode, topicDraft, activeMissionTitle]);
+
+  const restoreFromSandbox = useCallback(() => {
+    const snap = sandboxSnapshotRef.current;
+    if (snap) {
+      setVideoIdeas(snap.videoIdeas);
+      setSavedIdeas(snap.savedIdeas);
+      setView(snap.view);
+      setMode(snap.mode);
+      setAudience(snap.audience);
+      setAudienceMode(snap.audienceMode);
+      setTopicDraft(snap.topicDraft);
+      setActiveMissionTitle(snap.activeMissionTitle);
+      setAiNotice(null);
+      setError(null);
+      restoreNonByokLocalStorage(snap.storage);
+      sandboxSnapshotRef.current = null;
+    }
+  }, []);
+
+  const handleToggleSandbox = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        openSandbox();
+      } else {
+        restoreFromSandbox();
+        setIsSandboxOpen(false);
+      }
+    },
+    [openSandbox, restoreFromSandbox]
+  );
+
+  useDevSandboxHotkey(isSandboxOpen, handleToggleSandbox);
+
+  useEffect(() => {
+    return subscribeAiFallbackNotice((notice) => {
+      setAiNotice(notice);
+    });
+  }, []);
 
   useEffect(() => {
     const ideasFromStorage = getSavedIdeas();
@@ -45,23 +194,20 @@ const App: React.FC = () => {
     setSavedIdeasMap(createSavedIdeasMap(savedIdeas));
   }, [savedIdeas]);
 
-  // Effect for handling app recommendations in the footer
   useEffect(() => {
-    // Logic for select mode (no API call)
     if (audienceMode === 'select') {
       setIsRecommendationLoading(false);
       if (audience === 'all' || !audience) {
         setRecommendedApps(allApps);
       } else {
-        const filtered = allApps.filter(app => app.tags.includes(audience));
+        const filtered = allApps.filter((app) => app.tags.includes(audience));
         setRecommendedApps(filtered);
       }
       return;
     }
 
-    // Logic for custom mode (debounced API call)
     if (audience.trim().length < 5) {
-      setRecommendedApps(allApps); // Don't run on very short input, default to all
+      setRecommendedApps(allApps);
       return;
     }
 
@@ -69,20 +215,17 @@ const App: React.FC = () => {
     const handler = setTimeout(async () => {
       try {
         const recommendedIds = await generateAppRecommendations(audience);
-        const newRecommendedApps = allApps.filter(app => recommendedIds.includes(app.id));
+        const newRecommendedApps = allApps.filter((app) => recommendedIds.includes(app.id));
         setRecommendedApps(newRecommendedApps.length > 0 ? newRecommendedApps : allApps);
       } catch (e) {
-        console.error("Failed to get AI recommendations:", e);
-        setError(e instanceof Error ? e.message : 'An unknown error occurred.');
-        setRecommendedApps(allApps); // Fallback on error
+        console.error('Failed to get AI recommendations:', e);
+        setRecommendedApps(allApps);
       } finally {
         setIsRecommendationLoading(false);
       }
-    }, 1000); // 1-second debounce
+    }, 800);
 
-    return () => {
-      clearTimeout(handler);
-    };
+    return () => clearTimeout(handler);
   }, [audience, audienceMode]);
 
   const handleGenerate = async (topic: string) => {
@@ -91,8 +234,10 @@ const App: React.FC = () => {
       return;
     }
 
-    setLoadingMessage("🧠 Generating viral video ideas...");
+    setTopicDraft(topic);
+    setLoadingMessage('Synthesizing Growth Matrix concepts...');
     setError(null);
+    setAiNotice(null);
     setVideoIdeas([]);
     setView('generated');
 
@@ -100,7 +245,7 @@ const App: React.FC = () => {
       const audienceToSubmit = audience === 'all' ? '' : audience;
       const ideas = await generateVideoIdeas(topic, mode, audienceToSubmit);
       setVideoIdeas(ideas);
-    // FIX: Add missing curly braces to the catch block to fix syntax error.
+      emitEcosystemXp('shopify-growth-video-idea-generator-v2', 45, `Generated ${ideas.length} video ideas`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unknown error occurred.');
       console.error(err);
@@ -112,6 +257,7 @@ const App: React.FC = () => {
   const handleSaveIdea = (idea: VideoIdea) => {
     const updatedIdeas = saveIdea(idea);
     setSavedIdeas(updatedIdeas);
+    emitEcosystemXp('shopify-growth-video-idea-generator-v2', 15, `Saved "${idea.title.slice(0, 40)}"`);
   };
 
   const handleRemoveIdea = (idea: VideoIdea) => {
@@ -121,205 +267,361 @@ const App: React.FC = () => {
 
   const updateIdeaInState = (updatedIdea: VideoIdea, updateData: Partial<VideoIdea>) => {
     const finalIdea = { ...updatedIdea, ...updateData };
-    
-    const updateList = (list: VideoIdea[]) => list.map(idea => idea.title === finalIdea.title ? finalIdea : idea);
+    const updateList = (list: VideoIdea[]) =>
+      list.map((idea) => (idea.title === finalIdea.title ? finalIdea : idea));
 
-    setVideoIdeas(current => updateList(current));
-    
+    setVideoIdeas((current) => updateList(current));
+
     if (savedIdeasMap.has(finalIdea.title)) {
-        const updatedSavedIdeas = updateList(savedIdeas);
-        setSavedIdeas(updatedSavedIdeas);
-        // Persist the full updated idea to localStorage
-        saveIdea(finalIdea);
+      const updatedSavedIdeas = updateList(savedIdeas);
+      setSavedIdeas(updatedSavedIdeas);
+      saveIdea(finalIdea);
     }
-    
-    setExpandingIdea(finalIdea); // Keep modal updated with new data
+
+    setExpandingIdea(finalIdea);
   };
 
   const handleRepurpose = async (idea: VideoIdea) => {
     const content = await repurposeVideoIdea(idea);
     updateIdeaInState(idea, { repurposed: content });
+    emitEcosystemXp('shopify-growth-video-idea-generator-v2', 20, `Repurposed "${idea.title.slice(0, 40)}"`);
   };
-  
+
   const handleGenerateThumbnails = async (idea: VideoIdea) => {
     const thumbnails = await generateThumbnailIdeas(idea);
     updateIdeaInState(idea, { thumbnails });
+    emitEcosystemXp('shopify-growth-video-idea-generator-v2', 20, `Generated thumbnails`);
   };
-  
-  const handleGenerateScript = async (idea: VideoIdea, isFaceless: boolean, scriptLength: string, customLength: string, scriptTemplate: ScriptTemplateId) => {
+
+  const handleGenerateScript = async (
+    idea: VideoIdea,
+    isFaceless: boolean,
+    scriptLength: string,
+    customLength: string,
+    scriptTemplate: ScriptTemplateId
+  ) => {
     const script = await generateScript(idea, false, isFaceless, scriptLength, customLength, scriptTemplate);
     updateIdeaInState(idea, { script });
+    emitEcosystemXp('shopify-growth-video-idea-generator-v2', 25, `Wrote video script`);
   };
 
   const handleGenerateThumbnailImage = async (idea: VideoIdea, thumbnailIndex: number) => {
     if (!idea.thumbnails || !idea.thumbnails[thumbnailIndex]) return;
+    const targetThumbnail = idea.thumbnails[thumbnailIndex];
+    const imageUrl = await generateThumbnailImage(targetThumbnail, false);
 
-    try {
-      const targetThumbnail = idea.thumbnails[thumbnailIndex];
-      const imageUrl = await generateThumbnailImage(targetThumbnail, false);
-      
-      const updatedThumbnails = idea.thumbnails.map((thumb, index) => 
-        index === thumbnailIndex ? { text: thumb.text, style: thumb.style, imageUrl } : thumb
-      );
-      updateIdeaInState(idea, { thumbnails: updatedThumbnails });
-
-    } catch (e) {
-      let errorMessage = "Image generation failed. Please try again.";
-      if (e instanceof Error && e.message === 'IMAGE_QUOTA_EXCEEDED') {
-          errorMessage = "Quota exceeded. Use your own API key in Settings for unlimited access.";
-      }
-      const updatedThumbnails = idea.thumbnails.map((thumb, index) => 
-        index === thumbnailIndex ? { ...thumb, imageUrl: undefined, error: errorMessage } : thumb
-      );
-      updateIdeaInState(idea, { thumbnails: updatedThumbnails });
-    }
+    const updatedThumbnails = idea.thumbnails.map((thumb, index) =>
+      index === thumbnailIndex ? { text: thumb.text, style: thumb.style, imageUrl } : thumb
+    );
+    updateIdeaInState(idea, { thumbnails: updatedThumbnails });
   };
 
   const handleRetryThumbnailImage = async (idea: VideoIdea, thumbnailIndex: number) => {
     if (!idea.thumbnails || !idea.thumbnails[thumbnailIndex]) return;
 
-    // Immediately clear error and old image for better UX
-    const clearedThumbnails = idea.thumbnails.map((thumb, index) => 
+    const clearedThumbnails = idea.thumbnails.map((thumb, index) =>
       index === thumbnailIndex ? { text: thumb.text, style: thumb.style } : thumb
     );
     updateIdeaInState(idea, { thumbnails: clearedThumbnails });
 
-    try {
-      const targetThumbnail = clearedThumbnails[thumbnailIndex];
-      const imageUrl = await generateThumbnailImage(targetThumbnail, true); // isRetry = true
-      
-      const updatedThumbnails = clearedThumbnails.map((thumb, index) => 
-        index === thumbnailIndex ? { ...thumb, imageUrl } : thumb
-      );
-      updateIdeaInState(idea, { thumbnails: updatedThumbnails });
+    const targetThumbnail = clearedThumbnails[thumbnailIndex];
+    const imageUrl = await generateThumbnailImage(targetThumbnail, true);
 
-    } catch (e) {
-      let errorMessage = "Image generation failed. Please try again.";
-      if (e instanceof Error && e.message === 'IMAGE_QUOTA_EXCEEDED') {
-           errorMessage = "Quota exceeded. Use your own API key in Settings for unlimited access.";
-      }
-      const updatedThumbnails = clearedThumbnails.map((thumb, index) => 
-        index === thumbnailIndex ? { ...thumb, error: errorMessage } : thumb
-      );
-      updateIdeaInState(idea, { thumbnails: updatedThumbnails });
-    }
+    const updatedThumbnails = clearedThumbnails.map((thumb, index) =>
+      index === thumbnailIndex ? { ...thumb, imageUrl } : thumb
+    );
+    updateIdeaInState(idea, { thumbnails: updatedThumbnails });
   };
 
-  const handleRegenerateAll = async (idea: VideoIdea, isFaceless: boolean, scriptLength: string, customLength: string, scriptTemplate: ScriptTemplateId) => {
+  const handleRegenerateAll = async (
+    idea: VideoIdea,
+    isFaceless: boolean,
+    scriptLength: string,
+    customLength: string,
+    scriptTemplate: ScriptTemplateId
+  ) => {
     const [repurposed, thumbnails, script] = await Promise.all([
-        repurposeVideoIdea(idea, true),
-        generateThumbnailIdeas(idea, true),
-        generateScript(idea, true, isFaceless, scriptLength, customLength, scriptTemplate),
+      repurposeVideoIdea(idea, true),
+      generateThumbnailIdeas(idea, true),
+      generateScript(idea, true, isFaceless, scriptLength, customLength, scriptTemplate),
     ]);
-    // Clear any previously generated images from the old thumbnail ideas
     const thumbnailsWithoutImages = thumbnails.map(({ text, style }) => ({ text, style }));
     updateIdeaInState(idea, { repurposed, thumbnails: thumbnailsWithoutImages, script });
   };
 
   const handleKeywordResearch = async (topic: string): Promise<KeywordResearchResult[]> => {
-    // This function simply calls the service and returns the data or throws an error.
-    // The modal will handle its own loading and error states.
     return await researchKeywords(topic, youtubeChannel);
   };
 
   const handleSetYoutubeChannel = (handle: string) => {
     const sanitizedHandle = handle.trim().startsWith('@') ? handle.trim() : `@${handle.trim()}`;
     if (sanitizedHandle === '@') {
-        saveYoutubeChannelHandle(''); // Clear if only '@' is left
-        setYoutubeChannel(null);
+      saveYoutubeChannelHandle('');
+      setYoutubeChannel(null);
     } else {
-        saveYoutubeChannelHandle(sanitizedHandle);
-        setYoutubeChannel(sanitizedHandle);
+      saveYoutubeChannelHandle(sanitizedHandle);
+      setYoutubeChannel(sanitizedHandle);
     }
   };
 
+  const buildVideoConceptEnvelopePayload = useCallback(
+    (selectedIdea?: VideoIdea) => {
+      const targetIdea = selectedIdea ?? expandingIdea ?? videoIdeas[0] ?? savedIdeas[0];
+      const fallbackTopic = topicDraft || 'Shopify Store Speed & SEO Optimization';
+
+      if (!targetIdea) {
+        return {
+          title: `${mode} Concept: ${fallbackTopic.slice(0, 50)}`,
+          missionType: 'video-concept' as const,
+          xpEarned: 50,
+          payload: {
+            title: fallbackTopic,
+            hook: 'Most Shopify stores lose high intent buyers before the product page even renders.',
+            keyPoints: ['Diagnose mobile speed leak', 'Compress assets cleanly', 'Verify JSON LD schema'],
+            visuals: 'Shopify Admin screen recording + Core Web Vitals overlay',
+            keywords: '#shopifyseo, #avadacommerce, #cro',
+            cta: 'Run your free storefront audit today',
+            mode,
+            audience,
+            scriptText: `Scene 1: Most Shopify stores lose high intent buyers before the product page even renders. Scene 2: Audit mobile speed and compress hero assets cleanly. Scene 3: Run your free storefront audit today.`,
+          },
+        };
+      }
+
+      const scriptLines = targetIdea.script
+        ? targetIdea.script.scenes
+            .map((s) => `Scene ${s.scene} (${s.timestamp}): ${s.visuals} | VO: ${s.dialogue}`)
+            .join('\n')
+        : `Scene 1: ${targetIdea.hook}\nScene 2: ${targetIdea.keyPoints.join('. ')}\nScene 3: ${targetIdea.cta}`;
+
+      return {
+        title: targetIdea.title,
+        missionType: 'video-concept' as const,
+        xpEarned: 50,
+        payload: {
+          title: targetIdea.title,
+          hook: targetIdea.hook,
+          keyPoints: targetIdea.keyPoints,
+          visuals: targetIdea.visuals,
+          keywords: targetIdea.keywords,
+          cta: targetIdea.cta,
+          mode,
+          audience,
+          script: targetIdea.script ?? null,
+          scriptText: scriptLines,
+          thumbnails: targetIdea.thumbnails ?? [],
+        },
+      };
+    },
+    [audience, expandingIdea, mode, savedIdeas, topicDraft, videoIdeas]
+  );
+
+  const handleSendIdeaToStoryboard = (idea: VideoIdea) => {
+    const nextApp = getEcosystemApp('storyboard-ai');
+    if (!nextApp) return;
+    const built = buildVideoConceptEnvelopePayload(idea);
+    const envelope = createHandoffEnvelope({
+      sourceApp: 'shopify-growth-video-idea-generator-v2',
+      targetApp: nextApp.id,
+      pipeline: 'A',
+      missionType: 'video-concept',
+      title: built.title,
+      payload: built.payload,
+      xpEarned: 50,
+    });
+    const { url, exceededLimit } = buildHandoffUrl(nextApp.liveUrl, envelope);
+    emitEcosystemXp('shopify-growth-video-idea-generator-v2', 35, `Sent concept to ${nextApp.title}`);
+    if (exceededLimit) {
+      downloadMissionCartridge(envelope);
+    }
+    window.open(url, '_blank');
+  };
+
+  const handleApplyInboundHandoff = useCallback((envelope: HandoffEnvelope) => {
+    const p = envelope.payload || {};
+    const topicFromBrief = String(
+      p.suggestedTopic ?? p.campaignGoal ?? p.usp ?? p.title ?? envelope.title ?? ''
+    ).trim();
+    const audienceFromBrief = String(p.targetAudience ?? p.audience ?? '').trim();
+
+    if (topicFromBrief) {
+      setTopicDraft(topicFromBrief);
+    }
+    if (audienceFromBrief) {
+      setAudienceMode('custom');
+      setAudience(audienceFromBrief);
+    }
+    setActiveMissionTitle(envelope.title || `Mission from ${envelope.sourceApp}`);
+    setAiNotice(`Mission Brief "${envelope.title}" loaded into Topic & Audience controls.`);
+  }, []);
+
+  const sandboxPresets: DevSandboxPreset[] = [
+    {
+      id: 'shopify-speed-hooks',
+      label: 'Shopify Speed & Image SEO Sprint',
+      description: 'Loads a high-converting SEO Tutorial scenario and generates 5 Matrix concepts.',
+      onApply: () => {
+        setMode('SEO Tutorial');
+        setAudienceMode('select');
+        setAudience('scaling');
+        setTopicDraft('How to boost Shopify mobile speed to 95+ without breaking theme visuals');
+        void handleGenerate('How to boost Shopify mobile speed to 95+ without breaking theme visuals');
+      },
+    },
+    {
+      id: 'bfcm-pain-agitator',
+      label: 'BFCM Checkout Recovery Hooks',
+      description: 'Switches to Seasonal Hooks & generates Black Friday video ideas immediately.',
+      onApply: () => {
+        setMode('Seasonal Hooks');
+        setAudienceMode('custom');
+        setAudience('DTC fashion merchants preparing for BFCM traffic');
+        setTopicDraft('Pre-BFCM Shopify SEO & page speed checklist');
+        void handleGenerate('Pre-BFCM Shopify SEO & page speed checklist');
+      },
+    },
+  ];
+
   const getCurrentModeInfo = (): { label: string; description: string } => {
     for (const group of modeGroups) {
-      const foundMode = group.modes.find(m => m.id === mode);
+      const foundMode = group.modes.find((m) => m.id === mode);
       if (foundMode) return { label: foundMode.label, description: foundMode.description };
     }
-    const defaultDescription = "Generate endless, viral-ready, educational video ideas that help Shopify merchants boost their sales with Avada Commerce's apps.";
-    return { label: 'General', description: defaultDescription };
+    return {
+      label: 'General',
+      description: 'Turn Pipeline A Strategy Briefs into high-CTR Shopify growth video concepts and scripts.',
+    };
   };
 
   const { label: currentModeLabel, description: currentModeDescription } = getCurrentModeInfo();
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white font-sans flex flex-col">
-      <div className="relative isolate overflow-hidden flex-grow">
-        <div className="absolute inset-0 -z-10 h-full w-full bg-gray-900 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:14px_24px]"></div>
-        <div className="absolute top-0 left-0 -z-10 h-64 w-64 bg-purple-500/20 blur-[100px] rounded-full"></div>
-        <div className="absolute bottom-0 right-0 -z-10 h-64 w-64 bg-blue-500/20 blur-[100px] rounded-full"></div>
+    <div className="min-h-screen bg-obsidian text-slate-100 font-sans flex flex-col overflow-x-hidden">
+      <EcosystemBar
+        appId="shopify-growth-video-idea-generator-v2"
+        pipeline="A"
+        onBuildHandoff={() => buildVideoConceptEnvelopePayload()}
+        onApplyHandoff={handleApplyInboundHandoff}
+        onOpenSandbox={openSandbox}
+      />
 
-        <main className="container mx-auto px-4 py-8 md:py-12">
-          <Header
-            activeView={view}
-            onViewChange={setView}
-            savedIdeasCount={savedIdeas.length}
-            onOpenHelpModal={() => setIsHelpModalOpen(true)}
-            onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
-            modeDescription={currentModeDescription}
-          />
+      <Header
+        activeView={view}
+        onViewChange={setView}
+        savedIdeasCount={savedIdeas.length}
+        onOpenHelpModal={() => setIsHelpModalOpen(true)}
+        onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+        modeDescription={currentModeDescription}
+      />
 
-          <div className="flex flex-col md:flex-row gap-8 lg:gap-12 mt-8">
-            <aside className="w-full md:w-80 self-start sticky top-8">
-              <ModeSelector
-                currentMode={mode}
-                onModeChange={setMode}
-                disabled={!!loadingMessage}
-              />
-            </aside>
-
-            <div className="flex-1 min-w-0">
-              <div className="bg-gray-800/50 border border-gray-700 rounded-lg shadow-lg shadow-purple-900/30 p-6 transition-all duration-300 hover:scale-[1.02] hover:border-purple-500/50 hover:shadow-2xl hover:shadow-purple-500/40">
-                <InputForm
-                  onSubmit={handleGenerate}
-                  isLoading={!!loadingMessage}
-                  audience={audience}
-                  onAudienceChange={setAudience}
-                  mode={mode}
-                  audienceMode={audienceMode}
-                  onAudienceModeChange={setAudienceMode}
-                />
-              </div>
-
-              {loadingMessage && <LoadingSpinner message={loadingMessage} />}
-              {error && <p className="text-center text-red-400 mt-8">{error}</p>}
-
-              {!loadingMessage && view === 'generated' && videoIdeas.length > 0 && (
-                <ResultsDisplay
-                  title="Your Video Ideas"
-                  ideas={videoIdeas}
-                  savedIdeasMap={savedIdeasMap}
-                  onSave={handleSaveIdea}
-                  onRemove={handleRemoveIdea}
-                  onExpand={setExpandingIdea}
-                />
-              )}
-
-              {!loadingMessage && view === 'generated' && videoIdeas.length === 0 && !error && (
-                <EmptyState modeLabel={currentModeLabel} />
-              )}
-
-              {!loadingMessage && view === 'saved' && (
-                 <ResultsDisplay
-                  title="Your Saved Ideas"
-                  ideas={savedIdeas}
-                  savedIdeasMap={savedIdeasMap}
-                  onSave={handleSaveIdea}
-                  onRemove={handleRemoveIdea}
-                  onExpand={setExpandingIdea}
-                />
-              )}
+      <main className="w-full max-w-[1440px] mx-auto px-4 py-5 flex-grow space-y-4">
+        {activeMissionTitle && (
+          <div className="px-4 py-2.5 rounded-xl bg-amber-signal/10 border border-amber-signal/40 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-amber-signal text-obsidian font-extrabold text-[11px] uppercase">
+                Active Strategy Brief
+              </span>
+              <span className="font-semibold text-slate-100">{activeMissionTitle}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setActiveMissionTitle(null)}
+              className="text-xs text-slate-300 hover:text-white underline"
+            >
+              Clear Brief Tag
+            </button>
           </div>
-        </main>
-      </div>
+        )}
+
+        {aiNotice && (
+          <div
+            role="status"
+            className="px-4 py-2.5 rounded-xl bg-cyan-signal/10 border border-cyan-signal/40 text-cyan-signal text-xs sm:text-sm flex items-center justify-between gap-2"
+          >
+            <span>{aiNotice}</span>
+            <button
+              type="button"
+              onClick={() => setAiNotice(null)}
+              className="text-slate-300 hover:text-white text-xs font-bold"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Top Command Ribbon */}
+        <ModeSelector currentMode={mode} onModeChange={setMode} disabled={!!loadingMessage} />
+
+        {/* Topic & Audience Generator Deck */}
+        <section className="bg-panel border border-panel-border rounded-xl p-4 md:p-5 shadow-lg">
+          <InputForm
+            onSubmit={handleGenerate}
+            isLoading={!!loadingMessage}
+            audience={audience}
+            onAudienceChange={setAudience}
+            mode={mode}
+            audienceMode={audienceMode}
+            onAudienceModeChange={setAudienceMode}
+            topicValue={topicDraft}
+            onTopicChange={setTopicDraft}
+          />
+        </section>
+
+        {loadingMessage && <LoadingSpinner message={loadingMessage} />}
+        {error && (
+          <div className="p-4 rounded-xl bg-red-950/60 border border-red-500/70 text-red-200 text-sm text-center">
+            {error}
+          </div>
+        )}
+
+        {!loadingMessage && view === 'generated' && videoIdeas.length > 0 && (
+          <ResultsDisplay
+            title="Growth Matrix Concepts"
+            ideas={videoIdeas}
+            savedIdeasMap={savedIdeasMap}
+            onSave={handleSaveIdea}
+            onRemove={handleRemoveIdea}
+            onExpand={setExpandingIdea}
+            onSendToStoryboard={handleSendIdeaToStoryboard}
+          />
+        )}
+
+        {!loadingMessage && view === 'generated' && videoIdeas.length === 0 && !error && (
+          <EmptyState modeLabel={currentModeLabel} />
+        )}
+
+        {!loadingMessage && view === 'saved' && (
+          <ResultsDisplay
+            title="Hook Vault (Saved Concepts)"
+            ideas={savedIdeas}
+            savedIdeasMap={savedIdeasMap}
+            onSave={handleSaveIdea}
+            onRemove={handleRemoveIdea}
+            onExpand={setExpandingIdea}
+            onSendToStoryboard={handleSendIdeaToStoryboard}
+          />
+        )}
+      </main>
+
       <Footer recommendedApps={recommendedApps} isLoading={isRecommendationLoading} />
+      <FooterWatermark pipeline="A" appLabel="Step 2 · Growth Video Ideation & Hook Vault" />
+
+      <DevSandboxModal
+        appId="shopify-growth-video-idea-generator-v2"
+        pipeline="A"
+        isOpen={isSandboxOpen}
+        onClose={() => setIsSandboxOpen(false)}
+        onRestoreState={restoreFromSandbox}
+        presets={sandboxPresets}
+        onBuildSampleHandoff={() => buildVideoConceptEnvelopePayload().payload}
+        onInjectHandoff={handleApplyInboundHandoff}
+      />
+
       <HelpModal isOpen={isHelpModalOpen} onClose={() => setIsHelpModalOpen(false)} />
       <ApiKeyModal isOpen={isApiKeyModalOpen} onClose={() => setIsApiKeyModalOpen(false)} />
+
       {expandingIdea && (
-        <ExpandIdeaModal 
+        <ExpandIdeaModal
           isOpen={!!expandingIdea}
           onClose={() => setExpandingIdea(null)}
           idea={expandingIdea}
@@ -334,6 +636,7 @@ const App: React.FC = () => {
           onOpenSettings={() => setIsApiKeyModalOpen(true)}
           youtubeChannel={youtubeChannel}
           onConnectYoutubeChannel={handleSetYoutubeChannel}
+          onSendToStoryboard={handleSendIdeaToStoryboard}
         />
       )}
       <BackToTopButton />

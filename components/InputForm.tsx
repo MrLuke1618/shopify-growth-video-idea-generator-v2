@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { BoltIcon } from './icons/BoltIcon';
 import { SwitchHorizontalIcon } from './icons/SwitchHorizontalIcon';
 import { UploadIcon } from './icons/UploadIcon';
@@ -16,34 +16,56 @@ interface InputFormProps {
   mode: GenerationMode;
   audienceMode: 'select' | 'custom';
   onAudienceModeChange: (mode: 'select' | 'custom') => void;
+  topicValue?: string;
+  onTopicChange?: (topic: string) => void;
 }
 
 const getPlaceholderForMode = (mode: GenerationMode): string => {
-    const placeholders: Record<GenerationMode, string> = {
-        'General': 'e.g., "how to write product descriptions that sell"',
-        'SEO Tutorial': 'e.g., "step-by-step guide to image ALT text on Shopify"',
-        'App Deep Dive': 'e.g., "hidden features of Avada SEO Image Optimizer"',
-        'Success Story': 'e.g., "how a store doubled traffic with AI blogs"',
-        'Q&A / Myth Busting': 'e.g., "is Shopify SEO really that complicated?"',
-        'Pain Point Agitator': 'e.g., "why your Shopify store is slow and losing sales"',
-        'Competitive Angle': 'e.g., "Avada SEO vs. manual SEO for new stores"',
-        'Comparison': 'e.g., "AI product descriptions vs. hiring a copywriter"',
-        'Feature Update': 'e.g., "what is LLMs.txt and why you need it now"',
-        'Seasonal Hooks': 'e.g., "how to prep your Shopify SEO for Black Friday"',
-    };
-    return placeholders[mode] || placeholders['General'];
+  const placeholders: Record<GenerationMode, string> = {
+    'General': 'e.g., "how to write product descriptions that sell"',
+    'SEO Tutorial': 'e.g., "step-by-step guide to image ALT text on Shopify"',
+    'App Deep Dive': 'e.g., "hidden features of Avada SEO Image Optimizer"',
+    'Success Story': 'e.g., "how a store doubled traffic with AI blogs"',
+    'Q&A / Myth Busting': 'e.g., "is Shopify SEO really that complicated?"',
+    'Pain Point Agitator': 'e.g., "why your Shopify store is slow and losing sales"',
+    'Competitive Angle': 'e.g., "Avada SEO vs. manual SEO for new stores"',
+    'Comparison': 'e.g., "AI product descriptions vs. hiring a copywriter"',
+    'Feature Update': 'e.g., "what is LLMs.txt and why you need it now"',
+    'Seasonal Hooks': 'e.g., "how to prep your Shopify SEO for Black Friday"',
+  };
+  return placeholders[mode] || placeholders['General'];
 };
 
-
-const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading, audience, onAudienceChange, mode, audienceMode, onAudienceModeChange }) => {
-  const [topic, setTopic] = useState('');
+const InputForm: React.FC<InputFormProps> = ({
+  onSubmit,
+  isLoading,
+  audience,
+  onAudienceChange,
+  mode,
+  audienceMode,
+  onAudienceModeChange,
+  topicValue,
+  onTopicChange,
+}) => {
+  const [localTopic, setLocalTopic] = useState(topicValue ?? '');
   const [isSuggestionLoading, setIsSuggestionLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const currentSuggestions = modeSuggestions[mode] || modeSuggestions['General'];
 
+  useEffect(() => {
+    if (typeof topicValue === 'string') {
+      setLocalTopic(topicValue);
+    }
+  }, [topicValue]);
+
+  const setTopic = (next: string) => {
+    setLocalTopic(next);
+    onTopicChange?.(next);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(topic);
+    onSubmit(localTopic);
   };
 
   const handleSuggestionClick = (suggestion: string) => {
@@ -54,10 +76,10 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading, audience, on
   const toggleAudienceMode = () => {
     if (audienceMode === 'select') {
       onAudienceModeChange('custom');
-      onAudienceChange(''); // Clear selection when switching to custom
+      onAudienceChange('');
     } else {
       onAudienceModeChange('select');
-      onAudienceChange(audienceOptions[0].value); // Reset to default
+      onAudienceChange(audienceOptions[0].value);
     }
   };
 
@@ -68,7 +90,7 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading, audience, on
       const suggestion = await generateTopicSuggestion(mode, audienceToSubmit);
       setTopic(suggestion);
     } catch (error) {
-      console.error("Failed to generate suggestion:", error);
+      console.error('Failed to generate suggestion:', error);
     } finally {
       setIsSuggestionLoading(false);
     }
@@ -87,8 +109,8 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading, audience, on
     const fileExtension = fileNameParts.length > 1 ? `.${fileNameParts.pop()}` : '';
 
     if (!validExtensions.includes(fileExtension.toLowerCase())) {
-        alert('Invalid file type. Please select a .txt or .md file.');
-        return;
+      alert('Invalid file type. Please select a .txt or .md file.');
+      return;
     }
 
     const reader = new FileReader();
@@ -98,41 +120,12 @@ const InputForm: React.FC<InputFormProps> = ({ onSubmit, isLoading, audience, on
         setTopic(text);
       }
     };
-    reader.onerror = () => {
-        alert('Failed to read the file.');
-    };
     reader.readAsText(file);
-    
-    // Reset the input value to allow uploading the same file again
-    if(event.target) event.target.value = '';
+    if (event.target) event.target.value = '';
   };
 
   const handleDownloadTemplate = () => {
-    const templateContent = `
-# This is a template for your video idea instruction.
-# You can use Markdown or plain text. The AI will use the entire content of this file as the primary topic or instruction.
-
-## Example 1: Brief Topic
-Improve Shopify speed for fashion stores with large image files.
-
----
-
-## Example 2: Detailed Instruction
-Generate video ideas for a tutorial on optimizing a Shopify product page for SEO.
-
-Key areas to cover:
-- Writing compelling, keyword-rich product descriptions.
-- Optimizing product images (file names, ALT text).
-- Structuring product data for rich snippets.
-- The importance of customer reviews for SEO.
-
-Target Audience:
-Shopify store owners who are new to SEO.
-
-Desired Tone:
-Educational, encouraging, and easy to follow.
-`.trim();
-    
+    const templateContent = `# Video Idea Instruction Template\n\n## Topic\nImprove Shopify speed for fashion stores with large image files.\n\n## Target Audience\nShopify store owners who are new to SEO.`;
     const blob = new Blob([templateContent], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -144,122 +137,138 @@ Educational, encouraging, and easy to follow.
     URL.revokeObjectURL(url);
   };
 
-  const placeholder = getPlaceholderForMode(mode);
-
   return (
-    <div className="w-full">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="relative">
-          <textarea
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder={placeholder}
-            className="w-full p-4 bg-gray-800/50 border border-gray-700 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all duration-300 resize-none"
-            rows={3}
-            disabled={isLoading}
-            aria-label="Main topic input"
-          />
-        </div>
-        
-        <div className="text-sm flex items-center gap-4 -mt-2 mb-2 px-1">
-            <button
+    <div className="w-full space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          <div className="lg:col-span-7">
+            <label htmlFor="topic-input" className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+              Campaign Topic or Strategy Brief Prompt
+            </label>
+            <textarea
+              id="topic-input"
+              value={localTopic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder={getPlaceholderForMode(mode)}
+              className="w-full p-3 bg-obsidian border border-panel-border rounded-lg text-slate-100 placeholder:text-slate-500 focus:ring-2 focus:ring-amber-signal focus:border-amber-signal transition-colors resize-y"
+              rows={2}
+              disabled={isLoading}
+              aria-label="Main topic input"
+            />
+          </div>
+
+          <div className="lg:col-span-5 flex flex-col justify-between gap-2">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="audience-control" className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  Target Merchant Segment
+                </label>
+                <button
+                  type="button"
+                  onClick={toggleAudienceMode}
+                  disabled={isLoading}
+                  className="flex items-center gap-1 text-xs font-semibold text-cyan-signal hover:underline"
+                >
+                  <SwitchHorizontalIcon />
+                  <span>{audienceMode === 'select' ? 'Switch to Custom' : 'Use Preset List'}</span>
+                </button>
+              </div>
+              {audienceMode === 'select' ? (
+                <select
+                  id="audience-control"
+                  value={audience}
+                  onChange={(e) => onAudienceChange(e.target.value)}
+                  className="w-full p-2.5 bg-obsidian border border-panel-border rounded-lg text-sm text-slate-100 focus:ring-2 focus:ring-cyan-signal focus:border-cyan-signal"
+                  disabled={isLoading}
+                  aria-label="Select target audience"
+                >
+                  {audienceOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="audience-control"
+                  type="text"
+                  value={audience}
+                  onChange={(e) => onAudienceChange(e.target.value)}
+                  placeholder="e.g., handmade jewelry sellers"
+                  className="w-full p-2.5 bg-obsidian border border-panel-border rounded-lg text-sm text-slate-100 focus:ring-2 focus:ring-cyan-signal focus:border-cyan-signal"
+                  disabled={isLoading}
+                  aria-label="Custom target audience"
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
                 type="button"
-                onClick={handleImportClick}
-                disabled={isLoading}
-                className="flex items-center gap-1.5 text-gray-300 hover:text-purple-400 transition-colors font-medium disabled:opacity-50"
-                title="Import content from a .txt or .md file"
+                onClick={handleGenerateSuggestion}
+                disabled={isLoading || isSuggestionLoading}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-cyan-signal/15 border border-cyan-signal/50 text-cyan-signal hover:bg-cyan-signal hover:text-obsidian rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
+              >
+                <BoltIcon />
+                <span>{isSuggestionLoading ? 'Suggesting...' : 'Suggest Topic'}</span>
+              </button>
+
+              <button
+                type="submit"
+                disabled={isLoading || !localTopic.trim()}
+                data-testid="shopify-generate-ideas-btn"
+                className="flex-1 flex items-center justify-center gap-1.5 bg-amber-signal hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-obsidian font-extrabold py-2.5 px-4 rounded-lg transition-all shadow-lg"
+              >
+                <BoltIcon />
+                <span>{isLoading ? 'Generating...' : 'Generate 5 Ideas'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 pt-1">
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={handleImportClick}
+              disabled={isLoading}
+              className="flex items-center gap-1.5 hover:text-amber-signal transition-colors font-semibold disabled:opacity-50"
             >
-                <UploadIcon />
-                <span>Import from File</span>
+              <UploadIcon />
+              <span>Import .txt/.md Brief</span>
             </button>
             <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                className="hidden"
-                accept=".txt,.md,text/plain,text/markdown"
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
+              accept=".txt,.md,text/plain,text/markdown"
             />
-             <button
-                type="button"
-                onClick={handleDownloadTemplate}
-                disabled={isLoading}
-                className="flex items-center gap-1.5 text-gray-300 hover:text-purple-400 transition-colors font-medium disabled:opacity-50"
-                title="Download a template file"
-            >
-                <DownloadIcon />
-                <span>Download Template</span>
-            </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleGenerateSuggestion}
-          disabled={isLoading || isSuggestionLoading}
-          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-purple-600/80 hover:bg-purple-600 text-white rounded-lg text-sm font-semibold transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-purple-800/50"
-        >
-          {isSuggestionLoading ? (
-            <>
-              <div className="w-4 h-4 border-2 border-t-white border-purple-400 rounded-full animate-spin"></div>
-              <span>Thinking of a topic...</span>
-            </>
-          ) : (
-            <>
-              <BoltIcon />
-              <span>Generate Topic with AI</span>
-            </>
-          )}
-        </button>
-        <div className="relative">
-          {audienceMode === 'select' ? (
-             <select
-                value={audience}
-                onChange={(e) => onAudienceChange(e.target.value)}
-                className="w-full p-3 bg-gray-800/50 border border-gray-700 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all duration-300 appearance-none"
-                disabled={isLoading}
-                aria-label="Select target audience"
-             >
-                {audienceOptions.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-             </select>
-          ) : (
-             <input
-              type="text"
-              value={audience}
-              onChange={(e) => onAudienceChange(e.target.value)}
-              placeholder="Enter Custom Audience (e.g., “handmade jewelry sellers”)"
-              className="w-full p-3 bg-gray-800/50 border border-gray-700 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all duration-300"
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
               disabled={isLoading}
-              aria-label="Custom target audience"
-            />
-          )}
-          <button
-            type="button"
-            onClick={toggleAudienceMode}
-            disabled={isLoading}
-            className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-gray-300 hover:text-purple-400 transition-colors"
-            title={audienceMode === 'select' ? 'Enter a custom audience' : 'Choose from a list'}
-          >
-            <SwitchHorizontalIcon />
-            {audienceMode === 'select' ? 'Custom' : 'List'}
-          </button>
+              className="flex items-center gap-1.5 hover:text-cyan-signal transition-colors font-semibold disabled:opacity-50"
+            >
+              <DownloadIcon />
+              <span>Download Template</span>
+            </button>
+          </div>
         </div>
-        <button
-          type="submit"
-          disabled={isLoading || !topic.trim()}
-          className="w-full flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-800/50 disabled:text-gray-400 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-lg transition-all duration-300 shadow-lg shadow-purple-900/50"
-        >
-          <BoltIcon />
-          {isLoading ? 'Generating...' : 'Generate Ideas'}
-        </button>
       </form>
-      <div className="mt-6 text-center">
-        <p className="text-sm text-gray-300 mb-3">Or try one of these suggestions:</p>
-        <div className="grid grid-cols-3 gap-2">
+
+      <div className="pt-2 border-t border-panel-border">
+        <p className="text-xs font-semibold text-slate-400 mb-2">
+          Instant One-Click Prompts ({mode}):
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {currentSuggestions.map((suggestion) => (
             <button
               key={suggestion}
+              type="button"
               onClick={() => handleSuggestionClick(suggestion)}
               disabled={isLoading}
-              className="px-3 py-2 bg-gray-700/50 hover:bg-gray-600/50 border border-gray-600 rounded-lg text-xs text-gray-200 transition-colors duration-200 disabled:opacity-50 flex items-center justify-center text-center"
+              className="px-3 py-2 bg-obsidian hover:bg-panel-elevated border border-panel-border hover:border-amber-signal/60 rounded-lg text-xs text-slate-200 text-left transition-colors disabled:opacity-50"
             >
               {suggestion}
             </button>

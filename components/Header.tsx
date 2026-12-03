@@ -4,85 +4,106 @@ import { SettingsIcon } from './icons/SettingsIcon';
 import { EmailIcon } from './icons/EmailIcon';
 
 interface HeaderProps {
-    activeView: 'generated' | 'saved';
-    onViewChange: (view: 'generated' | 'saved') => void;
-    savedIdeasCount: number;
-    onOpenHelpModal: () => void;
-    onOpenApiKeyModal: () => void;
-    modeDescription: string;
+  activeView: 'generated' | 'saved';
+  onViewChange: (view: 'generated' | 'saved') => void;
+  savedIdeasCount: number;
+  onOpenHelpModal: () => void;
+  onOpenApiKeyModal: () => void;
+  modeDescription: string;
 }
 
-const Header: React.FC<HeaderProps> = ({ activeView, onViewChange, savedIdeasCount, onOpenHelpModal, onOpenApiKeyModal, modeDescription }) => {
-  const feedbackSubject = encodeURIComponent("Feedback for Shopify Growth Video Idea Generator");
-  const feedbackBody = encodeURIComponent("Hi, I have some feedback about the app:\n\n");
+const Header: React.FC<HeaderProps> = ({
+  activeView,
+  onViewChange,
+  savedIdeasCount,
+  onOpenHelpModal,
+  onOpenApiKeyModal,
+  modeDescription,
+}) => {
+  const feedbackSubject = encodeURIComponent('Feedback for Shopify Growth Video Idea Generator');
+  const feedbackBody = encodeURIComponent('Hi, I have some feedback about the app:\n\n');
   const mailtoLink = `mailto:hoangcm@avadagroup.com?subject=${feedbackSubject}&body=${feedbackBody}`;
-  
-  return (
-    <header className="text-center mb-4 md:mb-6">
-      <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-purple-500">
-        Shopify Growth Video Idea Generator
-      </h1>
-      
-      <p className="mt-3 text-lg md:text-xl text-balance text-gray-300 max-w-4xl mx-auto">
-        {modeDescription}
-      </p>
 
-      <div className="mt-8 flex flex-col md:flex-row items-center justify-center gap-y-4 gap-x-8">
-        {/* View Tabs */}
-        <div className="flex justify-center gap-4">
-            <button
-                onClick={() => onViewChange('generated')}
-                className={`px-4 py-2 rounded-md font-semibold transition-colors ${
-                    activeView === 'generated'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-gray-700 hover:bg-gray-600 text-gray-100'
-                }`}
-            >
-                Generated Ideas
-            </button>
-            <button
-                onClick={() => onViewChange('saved')}
-                className={`relative px-4 py-2 rounded-md font-semibold transition-colors ${
-                    activeView === 'saved'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-gray-700 hover:bg-gray-600 text-gray-100'
-                }`}
-            >
-                Saved Ideas
-                {savedIdeasCount > 0 && (
-                    <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-                        {savedIdeasCount}
-                    </span>
-                )}
-            </button>
+  return (
+    <header className="w-full border-b border-panel-border bg-panel/75 backdrop-blur-sm">
+      <div className="max-w-[1440px] mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-50">
+              Shopify Growth Video Idea Gen
+            </h1>
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-signal/15 text-amber-signal border border-amber-signal/40">
+              Growth Matrix &amp; Hook Vault
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs md:text-sm text-slate-300 truncate">{modeDescription}</p>
         </div>
-        
-        {/* Action Icons */}
-        <div className="flex items-center gap-3">
-            <a 
+
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+          {/* View Tabs */}
+          <div className="flex items-center bg-obsidian p-1 rounded-lg border border-panel-border gap-1">
+            <button
+              type="button"
+              onClick={() => onViewChange('generated')}
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${
+                activeView === 'generated'
+                  ? 'bg-amber-signal text-obsidian'
+                  : 'text-slate-300 hover:text-white hover:bg-panel-elevated'
+              }`}
+            >
+              Growth Matrix
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewChange('saved')}
+              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${
+                activeView === 'saved'
+                  ? 'bg-cyan-signal text-obsidian'
+                  : 'text-slate-300 hover:text-white hover:bg-panel-elevated'
+              }`}
+            >
+              <span>Hook Vault</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  activeView === 'saved'
+                    ? 'bg-obsidian text-cyan-signal'
+                    : 'bg-panel-elevated text-cyan-signal border border-panel-border'
+                }`}
+              >
+                {savedIdeasCount}
+              </span>
+            </button>
+          </div>
+
+          {/* Action Icons */}
+          <div className="flex items-center gap-1.5">
+            <a
               href={mailtoLink}
-              className="text-gray-300 hover:text-purple-400 transition-colors bg-gray-700/50 p-2 rounded-full"
+              className="text-slate-300 hover:text-amber-signal transition-colors bg-panel-elevated border border-panel-border p-2 rounded-lg"
               aria-label="Send feedback"
               title="Send Feedback"
             >
-               <EmailIcon />
+              <EmailIcon />
             </a>
-             <button 
+            <button
+              type="button"
               onClick={onOpenApiKeyModal}
-              className="text-gray-300 hover:text-purple-400 transition-colors bg-gray-700/50 p-2 rounded-full"
-              aria-label="Open settings"
-              title="Settings"
+              className="text-slate-300 hover:text-amber-signal transition-colors bg-panel-elevated border border-panel-border p-2 rounded-lg"
+              aria-label="Open BYOK API key settings"
+              title="Gemini BYOK Settings"
             >
-               <SettingsIcon />
+              <SettingsIcon />
             </button>
-            <button 
+            <button
+              type="button"
               onClick={onOpenHelpModal}
-              className="text-gray-300 hover:text-purple-400 transition-colors bg-gray-700/50 p-2 rounded-full"
-              aria-label="Open help"
-              title="Help"
+              className="text-slate-300 hover:text-cyan-signal transition-colors bg-panel-elevated border border-panel-border p-2 rounded-lg"
+              aria-label="Open help guide"
+              title="Guide"
             >
               <QuestionMarkCircleIcon />
             </button>
+          </div>
         </div>
       </div>
     </header>

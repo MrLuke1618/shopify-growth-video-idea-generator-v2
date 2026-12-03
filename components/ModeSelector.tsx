@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import type { GenerationMode } from '../types';
 
 interface Mode {
@@ -13,44 +13,82 @@ interface ModeGroup {
 }
 
 export const modeGroups: ModeGroup[] = [
-  { 
-    title: 'Start Here',
+  {
+    title: 'Core',
     modes: [
-      { id: 'General', label: 'General', description: 'A balanced mix of all content types. Perfect for getting a wide range of ideas.' },
-    ]
+      {
+        id: 'General',
+        label: 'General',
+        description: 'A balanced mix of all content types for wide Shopify merchant reach.',
+      },
+    ],
   },
   {
-    title: 'Educational Content',
+    title: 'Education',
     modes: [
-       { id: 'SEO Tutorial', label: 'SEO Tutorial', description: 'Generate step-by-step guides and how-to videos for Shopify optimization.' },
-       { id: 'App Deep Dive', label: 'App Deep Dive', description: 'Create in-depth tutorials and "hidden feature" showcases for a single Avada app.' },
-    ]
+      {
+        id: 'SEO Tutorial',
+        label: 'SEO Tutorial',
+        description: 'Step-by-step guides and how-to videos for Shopify optimization.',
+      },
+      {
+        id: 'App Deep Dive',
+        label: 'App Deep Dive',
+        description: 'In-depth tutorials and hidden feature showcases for Avada apps.',
+      },
+    ],
   },
   {
-    title: 'Growth & Trust',
+    title: 'Trust',
     modes: [
-      { id: 'Success Story', label: 'Success Story', description: 'Create narrative-driven content about merchant transformations and achievements.' },
-      { id: 'Q&A / Myth Busting', label: 'Q&A / Myth Busting', description: 'Answer common questions or debunk popular myths to build community trust.' },
-    ]
+      {
+        id: 'Success Story',
+        label: 'Success Story',
+        description: 'Narrative-driven merchant transformations and verified growth results.',
+      },
+      {
+        id: 'Q&A / Myth Busting',
+        label: 'Q&A / Myth Busting',
+        description: 'Answer merchant objections and debunk common SEO myths.',
+      },
+    ],
   },
   {
-    title: 'Strategic Angles',
+    title: 'Angles',
     modes: [
-      { id: 'Pain Point Agitator', label: 'Pain Point Agitator', description: 'Explore a common merchant problem in-depth, then present an Avada app as the solution.' },
-      { id: 'Competitive Angle', label: 'Competitive Angle', description: 'Position Avada as the superior choice against competitors or traditional methods.' },
-      { id: 'Comparison', label: 'Comparison', description: 'Generate ideas that compare different Avada apps or contrast them with alternatives.' },
-    ]
+      {
+        id: 'Pain Point Agitator',
+        label: 'Pain Point Agitator',
+        description: 'Spotlight a costly merchant bottleneck, then present the crisp fix.',
+      },
+      {
+        id: 'Competitive Angle',
+        label: 'Competitive Angle',
+        description: 'Position Avada as the streamlined choice over manual workflows.',
+      },
+      {
+        id: 'Comparison',
+        label: 'Comparison',
+        description: 'Compare Avada apps side-by-side or against legacy stacks.',
+      },
+    ],
   },
   {
-    title: 'Timely Content',
+    title: 'Timely',
     modes: [
-      { id: 'Feature Update', label: 'Feature Update', description: 'Produce timely content about new app features, updates, or emerging industry trends.' },
-      { id: 'Seasonal Hooks', label: 'Seasonal Hooks', description: 'Frame ideas around holidays and major sales events (like BFCM) for timely impact.' },
-    ]
-  }
+      {
+        id: 'Feature Update',
+        label: 'Feature Update',
+        description: 'Timely breakdowns of new AI/AEO capabilities and product launches.',
+      },
+      {
+        id: 'Seasonal Hooks',
+        label: 'Seasonal Hooks',
+        description: 'High-urgency BFCM and seasonal traffic sprint video hooks.',
+      },
+    ],
+  },
 ];
-
-const defaultDescription = 'Select a mode to see its description.';
 
 interface ModeSelectorProps {
   currentMode: GenerationMode;
@@ -59,52 +97,51 @@ interface ModeSelectorProps {
 }
 
 const ModeSelector: React.FC<ModeSelectorProps> = ({ currentMode, onModeChange, disabled }) => {
-  const [activeDescription, setActiveDescription] = useState<string>(defaultDescription);
-
-  useEffect(() => {
-    const currentModeInfo = modeGroups.flatMap(g => g.modes).find(m => m.id === currentMode);
-    if (currentModeInfo) {
-        setActiveDescription(currentModeInfo.description);
-    }
-  }, [currentMode]);
-
-  const handleClick = (mode: Mode) => {
-    onModeChange(mode.id);
-    setActiveDescription(mode.description);
-  };
+  const allModes = modeGroups.flatMap((group) =>
+    group.modes.map((m) => ({ ...m, groupTitle: group.title }))
+  );
 
   return (
-    <div className="bg-slate-800/20 border border-slate-700/50 rounded-lg p-4 sticky top-8 shadow-lg shadow-purple-900/10 flex flex-col h-full transition-all duration-300 hover:scale-[1.02] hover:border-purple-500/50 hover:shadow-2xl hover:shadow-purple-500/40">
-      <h3 className="text-xl font-bold text-slate-200 mb-4 px-1">Generation Mode</h3>
-      <div className="flex-grow space-y-4">
-        {modeGroups.map((group) => (
-          <div key={group.title}>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-purple-400 mb-2 px-1">{group.title}</h4>
-            <div className="flex flex-col gap-1">
-              {group.modes.map((mode) => (
-                <button
-                  key={mode.id}
-                  onClick={() => handleClick(mode)}
-                  disabled={disabled}
-                  className={`w-full text-left px-3 py-1.5 text-sm rounded-md transition-all duration-200 ${
-                    currentMode === mode.id
-                      ? 'bg-purple-600 text-white font-semibold'
-                      : 'hover:bg-purple-600/50 text-slate-300 font-medium'
-                  } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
+    <section
+      aria-label="Generation Mode Command Ribbon"
+      className="bg-panel border border-panel-border rounded-xl p-3 shadow-lg"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-signal">
+            Ideation Angle Ribbon
+          </span>
+          <span className="text-xs text-slate-400 hidden sm:inline">
+            Select a strategic lens for your video hooks
+          </span>
+        </div>
+        <span className="text-xs font-semibold text-amber-signal">
+          Active: {currentMode}
+        </span>
       </div>
-      <div className="mt-4 pt-4 border-t border-slate-700/50">
-        <p className="text-xs text-purple-400 h-14 px-1">
-            {activeDescription}
-        </p>
+
+      <div className="flex flex-wrap gap-1.5">
+        {allModes.map((mode) => {
+          const isActive = currentMode === mode.id;
+          return (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => onModeChange(mode.id)}
+              disabled={disabled}
+              title={mode.description}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
+                isActive
+                  ? 'bg-amber-signal text-obsidian border-amber-signal shadow'
+                  : 'bg-obsidian text-slate-200 border-panel-border hover:border-cyan-signal/60 hover:text-white'
+              } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              {mode.label}
+            </button>
+          );
+        })}
       </div>
-    </div>
+    </section>
   );
 };
 

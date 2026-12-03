@@ -46,7 +46,7 @@ export const generatePdfFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[])
         checkBreak(20);
         doc.setFontSize(20); // Reduced from 22
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(168, 85, 247); // purple-500
+        doc.setTextColor(245, 158, 11); // amber-signal
         const splitText = doc.splitTextToSize(sanitizePdfText(text), content_width);
         doc.text(splitText, page_width / 2, y, { align: 'center' });
         y += doc.getTextDimensions(splitText).h + 6;
@@ -251,7 +251,7 @@ export const generatePdfFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[])
                 checkBreak(6);
             }
             
-            doc.setTextColor(168, 85, 247); // purple-500
+            doc.setTextColor(8, 145, 178); // cyan-signal
             doc.textWithLink(appName, currentX, y, { url: app.url });
             currentX += appNameWidth;
             
@@ -266,8 +266,8 @@ export const generatePdfFromIdea = (idea: VideoIdea, recommendedApps: AppInfo[])
     // --- PDF Footer on every page ---
     const totalPages = doc.internal.getNumberOfPages();
     const watermarkText = "This document was generated using the Shopify Growth Video Idea Generator.";
-    const yearString = new Date().getFullYear() > 2025 ? `2025 - ${new Date().getFullYear()}` : '2025';
-    const copyrightText = `© ${yearString} Developed by MrLuke1618. All rights reserved.`;
+    const yearString = new Date().getFullYear() > 2025 ? `2025–${new Date().getFullYear()}` : '2025';
+    const copyrightText = `© ${yearString} Developed by MrLuke1618.`;
 
     for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);

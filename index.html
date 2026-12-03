@@ -2,28 +2,81 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Shopify Growth Video Idea Generator</title>
+    <title>Shopify Growth Video Idea Generator — Pipeline A Ideation &amp; Hook Vault</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090D16'/%3E%3Cpolygon points='24,18 48,32 24,46' fill='%23F59E0B'/%3E%3Ccircle cx='46' cy='18' r='5' fill='%2322D3EE'/%3E%3C/svg%3E"
+    />
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.25.0",
-    "vite": "https://aistudiocdn.com/vite@^7.1.11",
-    "@vitejs/plugin-react": "https://aistudiocdn.com/@vitejs/plugin-react@^5.0.4"
-  }
-}
-</script>
-<link rel="stylesheet" href="/index.css">
-</head>
-  <body class="bg-gray-900">
+    <style>
+      :root {
+        color-scheme: dark;
+        --scrollbar-thumb: #334155;
+        --scrollbar-track: #090D16;
+      }
+
+      html,
+      body {
+        background-color: #090D16;
+        color: #F8FAFC;
+        overflow-x: hidden;
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        scrollbar-width: thin;
+      }
+
+      * {
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      }
+
+      @supports not (scrollbar-color: auto) {
+        html,
+        body,
+        * {
+          scrollbar-width: auto;
+        }
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: var(--scrollbar-track);
+        }
+        ::-webkit-scrollbar-thumb {
+          background: var(--scrollbar-thumb);
+          border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: #475569;
+        }
+      }
+
+      select option {
+        background: #090D16;
+        color: #F8FAFC;
+      }
+    </style>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'obsidian': '#090D16',
+              'panel': '#111827',
+              'panel-elevated': '#1A2333',
+              'panel-border': '#263248',
+              'amber-signal': '#F59E0B',
+              'cyan-signal': '#22D3EE',
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="bg-obsidian text-slate-100 antialiased">
     <div id="root"></div>
     <script type="module" src="./index.tsx"></script>
-  <script type="module" src="/index.tsx"></script>
-</body>
+  </body>
 </html>
