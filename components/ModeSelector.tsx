@@ -104,19 +104,16 @@ const ModeSelector: React.FC<ModeSelectorProps> = ({ currentMode, onModeChange, 
   return (
     <section
       aria-label="Generation Mode Command Ribbon"
-      className="bg-panel border border-panel-border rounded-xl p-3 shadow-lg"
+      className="shrink-0 bg-[#090D16] border border-[#1E293B] rounded-xl p-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-signal">
-            Ideation Angle Ribbon
-          </span>
-          <span className="text-xs text-slate-400 hidden sm:inline">
-            Select a strategic lens for your video hooks
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#34D399]">
+            Pipeline A · Step 2 / 5 · Ideation Angle
           </span>
         </div>
-        <span className="text-xs font-semibold text-amber-signal">
-          Active: {currentMode}
+        <span className="text-xs font-semibold text-[#34D399]">
+          {currentMode}
         </span>
       </div>
 
@@ -129,14 +126,15 @@ const ModeSelector: React.FC<ModeSelectorProps> = ({ currentMode, onModeChange, 
               type="button"
               onClick={() => onModeChange(mode.id)}
               disabled={disabled}
-              title={mode.description}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border ${
+              data-guide={mode.description}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border inline-flex items-center gap-1.5 hover:-translate-y-0.5 ${
                 isActive
-                  ? 'bg-amber-signal text-obsidian border-amber-signal shadow'
-                  : 'bg-obsidian text-slate-200 border-panel-border hover:border-cyan-signal/60 hover:text-white'
+                  ? 'bg-[#34D399]/20 text-[#34D399] border-[#34D399]/60 shadow-sm'
+                  : 'bg-[#131B2E] text-[#CBD5E1] border-[#1E293B] hover:border-[#34D399]/50 hover:text-white'
               } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
-              {mode.label}
+              {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" />}
+              <span>{mode.label}</span>
             </button>
           );
         })}

@@ -207,7 +207,8 @@ const InputForm: React.FC<InputFormProps> = ({
                 type="button"
                 onClick={handleGenerateSuggestion}
                 disabled={isLoading || isSuggestionLoading}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 bg-cyan-signal/15 border border-cyan-signal/50 text-cyan-signal hover:bg-cyan-signal hover:text-obsidian rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
+                data-guide="Generate a fresh Shopify video topic suggestion tailored to the active ideation angle."
+                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-[#131B2E] border border-[#1E293B] text-[#34D399] hover:border-[#34D399] rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
               >
                 <BoltIcon />
                 <span>{isSuggestionLoading ? 'Suggesting...' : 'Suggest Topic'}</span>
@@ -217,7 +218,8 @@ const InputForm: React.FC<InputFormProps> = ({
                 type="submit"
                 disabled={isLoading || !localTopic.trim()}
                 data-testid="shopify-generate-ideas-btn"
-                className="flex-1 flex items-center justify-center gap-1.5 bg-amber-signal hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-obsidian font-extrabold py-2.5 px-4 rounded-lg transition-all shadow-lg"
+                data-guide="Generate 5 structured Shopify video concepts with hooks, outlines, and CTA beats."
+                className="flex-1 flex items-center justify-center gap-1.5 bg-[#34D399] hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-[#05070B] font-extrabold py-2 px-4 rounded-lg transition-all shadow-lg"
               >
                 <BoltIcon />
                 <span>{isLoading ? 'Generating...' : 'Generate 5 Ideas'}</span>
@@ -257,18 +259,19 @@ const InputForm: React.FC<InputFormProps> = ({
         </div>
       </form>
 
-      <div className="pt-2 border-t border-panel-border">
-        <p className="text-xs font-semibold text-slate-400 mb-2">
+      <div className="pt-2 border-t border-[#1E293B]">
+        <p className="text-[11px] font-mono font-semibold text-[#94A3B8] mb-1.5">
           Instant One-Click Prompts ({mode}):
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {currentSuggestions.map((suggestion) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          {currentSuggestions.slice(0, 4).map((suggestion) => (
             <button
               key={suggestion}
               type="button"
               onClick={() => handleSuggestionClick(suggestion)}
               disabled={isLoading}
-              className="px-3 py-2 bg-obsidian hover:bg-panel-elevated border border-panel-border hover:border-amber-signal/60 rounded-lg text-xs text-slate-200 text-left transition-colors disabled:opacity-50"
+              data-guide={`Load and immediately generate 5 video concepts for: "${suggestion}".`}
+              className="px-2.5 py-1.5 bg-[#05070B] hover:bg-[#131B2E] border border-[#1E293B] hover:border-[#34D399]/60 rounded-lg text-xs text-[#CBD5E1] text-left truncate transition-colors disabled:opacity-50"
             >
               {suggestion}
             </button>

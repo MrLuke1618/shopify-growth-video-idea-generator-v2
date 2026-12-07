@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Header from './components/Header';
 import InputForm from './components/InputForm';
 import ResultsDisplay from './components/ResultsDisplay';
 import LoadingSpinner from './components/LoadingSpinner';
-import Footer from './components/Footer';
 import HelpModal from './components/HelpModal';
 import ApiKeyModal from './components/ApiKeyModal';
 import ModeSelector, { modeGroups } from './components/ModeSelector';
 import ExpandIdeaModal from './components/ExpandIdeaModal';
 import EmptyState from './components/EmptyState';
-import BackToTopButton from './components/BackToTopButton';
+import { EcosystemHudShell } from './components/hud/EcosystemHudShell';
+import { BoltIcon } from './components/icons/BoltIcon';
 import {
   generateVideoIdeas,
   repurposeVideoIdea,
@@ -39,7 +38,6 @@ import { audienceOptions, allApps } from './data/apps';
 import {
   EcosystemBar,
   DevSandboxModal,
-  FooterWatermark,
   useDevSandboxHotkey,
   emitEcosystemXp,
   getEcosystemApp,
@@ -495,116 +493,177 @@ const App: React.FC = () => {
 
   const { label: currentModeLabel, description: currentModeDescription } = getCurrentModeInfo();
 
+  const headerCenter = (
+    <nav className="flex items-center gap-1 rounded-xl border border-[#1E293B] bg-[#05070B] p-1">
+      <button
+        type="button"
+        onClick={() => setView('generated')}
+        data-guide="View freshly generated Shopify video concepts and send any card to Storyboard AI (Step 3)."
+        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+          view === 'generated'
+            ? 'bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/50'
+            : 'text-[#CBD5E1] hover:text-white border border-transparent'
+        }`}
+      >
+        Growth Matrix ({videoIdeas.length})
+      </button>
+      <button
+        type="button"
+        onClick={() => setView('saved')}
+        data-guide="Open your Hook Vault to review, expand, or export saved video concepts."
+        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+          view === 'saved'
+            ? 'bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/50'
+            : 'text-[#CBD5E1] hover:text-white border border-transparent'
+        }`}
+      >
+        Hook Vault ({savedIdeas.length})
+      </button>
+    </nav>
+  );
+
+  const headerRight = (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setIsApiKeyModalOpen(true)}
+        data-guide="Configure your optional Gemini API key for live custom video ideation."
+        className="min-h-[34px] px-2.5 rounded-lg border border-[#1E293B] bg-[#05070B] hover:border-[#34D399]/60 text-xs font-semibold text-[#CBD5E1] hover:text-white transition"
+      >
+        API Key
+      </button>
+      <button
+        type="button"
+        onClick={() => setIsHelpModalOpen(true)}
+        data-guide="Open the Ideation Guide modal for Pipeline A Step 2 tips and shortcuts."
+        className="min-h-[34px] px-2.5 rounded-lg border border-[#1E293B] bg-[#05070B] hover:border-[#334155] text-xs font-semibold text-[#CBD5E1] hover:text-white transition"
+      >
+        Guide
+      </button>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-obsidian text-slate-100 font-sans flex flex-col overflow-x-hidden">
-      <EcosystemBar
-        appId="shopify-growth-video-idea-generator-v2"
-        pipeline="A"
-        onBuildHandoff={() => buildVideoConceptEnvelopePayload()}
-        onApplyHandoff={handleApplyInboundHandoff}
-        onOpenSandbox={openSandbox}
-      />
+    <>
+      <EcosystemHudShell
+        title="Shopify Video Gen"
+        wing="growth-ops"
+        badgeIcon={<BoltIcon />}
+        topStrip={
+          <EcosystemBar
+            appId="shopify-growth-video-idea-generator-v2"
+            pipeline="A"
+            onBuildHandoff={() => buildVideoConceptEnvelopePayload()}
+            onApplyHandoff={handleApplyInboundHandoff}
+            onOpenSandbox={openSandbox}
+          />
+        }
+        headerCenter={headerCenter}
+        headerRight={headerRight}
+        defaultGuide={currentModeDescription}
+      >
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+          {/* Left Command Column: Angle Ribbon + Topic Deck */}
+          <div className="lg:col-span-5 h-full min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            <ModeSelector currentMode={mode} onModeChange={setMode} disabled={!!loadingMessage} />
 
-      <Header
-        activeView={view}
-        onViewChange={setView}
-        savedIdeasCount={savedIdeas.length}
-        onOpenHelpModal={() => setIsHelpModalOpen(true)}
-        onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
-        modeDescription={currentModeDescription}
-      />
+            <section className="flex-1 min-h-0 bg-[#090D16] border border-[#1E293B] rounded-xl p-3.5 overflow-hidden flex flex-col">
+              <InputForm
+                onSubmit={handleGenerate}
+                isLoading={!!loadingMessage}
+                audience={audience}
+                onAudienceChange={setAudience}
+                mode={mode}
+                audienceMode={audienceMode}
+                onAudienceModeChange={setAudienceMode}
+                topicValue={topicDraft}
+                onTopicChange={setTopicDraft}
+              />
+            </section>
+          </div>
 
-      <main className="w-full max-w-[1440px] mx-auto px-4 py-5 flex-grow space-y-4">
-        {activeMissionTitle && (
-          <div className="px-4 py-2.5 rounded-xl bg-amber-signal/10 border border-amber-signal/40 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-amber-signal text-obsidian font-extrabold text-[11px] uppercase">
-                Active Strategy Brief
-              </span>
-              <span className="font-semibold text-slate-100">{activeMissionTitle}</span>
+          {/* Right Concept Matrix / Hook Vault Column */}
+          <div className="lg:col-span-7 h-full min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            {activeMissionTitle && (
+              <div className="shrink-0 px-3.5 py-2 rounded-xl bg-[#34D399]/10 border border-[#34D399]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="px-2 py-0.5 rounded bg-[#34D399] text-[#05070B] font-extrabold text-[10px] uppercase shrink-0">
+                    Active Strategy Brief
+                  </span>
+                  <span className="font-semibold text-white truncate">{activeMissionTitle}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveMissionTitle(null)}
+                  data-guide="Clear the active Step 1 Strategy Brief tag from this workspace."
+                  className="text-xs text-[#CBD5E1] hover:text-white underline shrink-0"
+                >
+                  Clear Tag
+                </button>
+              </div>
+            )}
+
+            {aiNotice && (
+              <div
+                role="status"
+                className="shrink-0 px-3.5 py-2 rounded-xl bg-[#34D399]/10 border border-[#34D399]/40 text-[#34D399] text-xs flex items-center justify-between gap-2"
+              >
+                <span className="truncate">{aiNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setAiNotice(null)}
+                  data-guide="Dismiss this status message."
+                  className="text-[#CBD5E1] hover:text-white text-xs font-bold shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {error && (
+              <div className="shrink-0 p-3 rounded-xl bg-rose-950/60 border border-rose-500/70 text-rose-200 text-xs text-center">
+                {error}
+              </div>
+            )}
+
+            <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+              {loadingMessage && (
+                <div className="flex-1 min-h-0 bg-[#090D16] border border-[#1E293B] rounded-xl flex items-center justify-center p-6">
+                  <LoadingSpinner message={loadingMessage} />
+                </div>
+              )}
+
+              {!loadingMessage && view === 'generated' && videoIdeas.length > 0 && (
+                <ResultsDisplay
+                  title="Growth Matrix Concepts"
+                  ideas={videoIdeas}
+                  savedIdeasMap={savedIdeasMap}
+                  onSave={handleSaveIdea}
+                  onRemove={handleRemoveIdea}
+                  onExpand={setExpandingIdea}
+                  onSendToStoryboard={handleSendIdeaToStoryboard}
+                />
+              )}
+
+              {!loadingMessage && view === 'generated' && videoIdeas.length === 0 && !error && (
+                <EmptyState modeLabel={currentModeLabel} />
+              )}
+
+              {!loadingMessage && view === 'saved' && (
+                <ResultsDisplay
+                  title="Hook Vault (Saved Concepts)"
+                  ideas={savedIdeas}
+                  savedIdeasMap={savedIdeasMap}
+                  onSave={handleSaveIdea}
+                  onRemove={handleRemoveIdea}
+                  onExpand={setExpandingIdea}
+                  onSendToStoryboard={handleSendIdeaToStoryboard}
+                />
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveMissionTitle(null)}
-              className="text-xs text-slate-300 hover:text-white underline"
-            >
-              Clear Brief Tag
-            </button>
           </div>
-        )}
-
-        {aiNotice && (
-          <div
-            role="status"
-            className="px-4 py-2.5 rounded-xl bg-cyan-signal/10 border border-cyan-signal/40 text-cyan-signal text-xs sm:text-sm flex items-center justify-between gap-2"
-          >
-            <span>{aiNotice}</span>
-            <button
-              type="button"
-              onClick={() => setAiNotice(null)}
-              className="text-slate-300 hover:text-white text-xs font-bold"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {/* Top Command Ribbon */}
-        <ModeSelector currentMode={mode} onModeChange={setMode} disabled={!!loadingMessage} />
-
-        {/* Topic & Audience Generator Deck */}
-        <section className="bg-panel border border-panel-border rounded-xl p-4 md:p-5 shadow-lg">
-          <InputForm
-            onSubmit={handleGenerate}
-            isLoading={!!loadingMessage}
-            audience={audience}
-            onAudienceChange={setAudience}
-            mode={mode}
-            audienceMode={audienceMode}
-            onAudienceModeChange={setAudienceMode}
-            topicValue={topicDraft}
-            onTopicChange={setTopicDraft}
-          />
-        </section>
-
-        {loadingMessage && <LoadingSpinner message={loadingMessage} />}
-        {error && (
-          <div className="p-4 rounded-xl bg-red-950/60 border border-red-500/70 text-red-200 text-sm text-center">
-            {error}
-          </div>
-        )}
-
-        {!loadingMessage && view === 'generated' && videoIdeas.length > 0 && (
-          <ResultsDisplay
-            title="Growth Matrix Concepts"
-            ideas={videoIdeas}
-            savedIdeasMap={savedIdeasMap}
-            onSave={handleSaveIdea}
-            onRemove={handleRemoveIdea}
-            onExpand={setExpandingIdea}
-            onSendToStoryboard={handleSendIdeaToStoryboard}
-          />
-        )}
-
-        {!loadingMessage && view === 'generated' && videoIdeas.length === 0 && !error && (
-          <EmptyState modeLabel={currentModeLabel} />
-        )}
-
-        {!loadingMessage && view === 'saved' && (
-          <ResultsDisplay
-            title="Hook Vault (Saved Concepts)"
-            ideas={savedIdeas}
-            savedIdeasMap={savedIdeasMap}
-            onSave={handleSaveIdea}
-            onRemove={handleRemoveIdea}
-            onExpand={setExpandingIdea}
-            onSendToStoryboard={handleSendIdeaToStoryboard}
-          />
-        )}
-      </main>
-
-      <Footer recommendedApps={recommendedApps} isLoading={isRecommendationLoading} />
-      <FooterWatermark pipeline="A" appLabel="Step 2 · Growth Video Ideation & Hook Vault" />
+        </div>
+      </EcosystemHudShell>
 
       <DevSandboxModal
         appId="shopify-growth-video-idea-generator-v2"
@@ -639,8 +698,7 @@ const App: React.FC = () => {
           onSendToStoryboard={handleSendIdeaToStoryboard}
         />
       )}
-      <BackToTopButton />
-    </div>
+    </>
   );
 };
 
